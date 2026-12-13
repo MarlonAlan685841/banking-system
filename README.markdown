@@ -9,7 +9,8 @@ O programa é composto por:
 - **Interface Principal**: `BankingSystem.java` (menu interativo no console)
 - **Acesso ao Banco**: `ContaDAO.java` (gerencia operações no PostgreSQL)
 - **Modelo de Dados**: `Conta.java` (representa uma conta bancária)
-- **Script SQL**: `create_database.sql` (cria o banco de dados)
+- **Validações**: `Validacao.java` (regras de valor, nome e senha, testadas isoladamente)
+- **Script SQL**: `src/main/resources/create_database.sql` (cria as tabelas)
 ---
 
 ## 📋 Regras do Sistema
@@ -24,15 +25,17 @@ O programa é composto por:
 
 ## ⚙️ Como Funciona o Código
 
-### 🔐 Constantes e Configurações
+### 🔐 Configuração (variáveis de ambiente)
 
-```java
-private static final String DB_URL = "jdbc:postgresql://localhost:5432/bank_db";
-private static final String DB_USER = "postgres";
-private static final String DB_PASSWORD = "sua_senha_aqui";
-```
+A conexão com o PostgreSQL é configurada por variáveis de ambiente — **nenhuma senha fica escrita no código**:
 
-Define a conexão com o PostgreSQL (URL, usuário e senha).
+| Variável      | Padrão                                      | Obrigatória |
+|---------------|---------------------------------------------|-------------|
+| `DB_URL`      | `jdbc:postgresql://localhost:5432/bank_db`  | Não         |
+| `DB_USER`     | `postgres`                                  | Não         |
+| `DB_PASSWORD` | —                                           | **Sim**     |
+
+Se `DB_PASSWORD` não estiver definida, o programa encerra com uma mensagem clara explicando o que falta.
 
 ---
 
@@ -90,16 +93,14 @@ Valida o ID e a senha antes de permitir operações, retornando um objeto `Conta
 ### 💸 Depósito, Saque e Transferência
 
 ```java
-public void depositar(int idConta, double valor) throws SQLException {
-    String sql = "UPDATE contas SET saldo = saldo + ? WHERE id_conta = ? AND EXISTS (SELECT 1 FROM contas WHERE id_conta = ?)";
-    // Atualiza saldo e registra transação
+public void depositar(int idConta, BigDecimal valor) throws SQLException {
+    // Atualiza saldo e registra a transação na mesma transação do banco
 }
-public void sacar(int idConta, double valor) throws SQLException {
-    String sql = "UPDATE contas SET saldo = saldo - ? WHERE id_conta = ? AND saldo >= ? AND EXISTS (SELECT 1 FROM contas WHERE id_conta = ?)";
-    // Verifica saldo suficiente, atualiza e registra transação
+public void sacar(int idConta, BigDecimal valor) throws SQLException {
+    // UPDATE com guard saldo >= ? : nunca deixa o saldo negativo
 }
-public void transferir(int idContaOrigem, int idContaDestino, double valor) throws SQLException {
-    // Realiza transferência atômica, atualiza saldos e registra transações
+public void transferir(int idContaOrigem, int idContaDestino, BigDecimal valor) throws SQLException {
+    // Trava as duas contas (SELECT ... FOR UPDATE) e transfere atomicamente
 }
 ```
 
@@ -136,18 +137,25 @@ public void transferir(int idContaOrigem, int idContaDestino, double valor) thro
        - jBCrypt: [https://repo1.maven.org/maven2/org/mindrot/jbcrypt/0.4/](https://repo1.maven.org/maven2/org/mindrot/jbcrypt/0.4/)
      - Adicione os JARs ao classpath.
 
-4. **Configure o Banco**:
-   - Em `ContaDAO.java`, atualize `DB_PASSWORD` com sua senha do PostgreSQL:
-     ```java
-     private static final String DB_PASSWORD = "sua_senha_aqui";
-     ```
+4. **Configure as variáveis de ambiente** (a senha nunca vai no código):
+   ```bash
+   export DB_PASSWORD="sua_senha_do_postgres"
+   # opcionais, se forem diferentes do padrão:
+   export DB_URL="jdbc:postgresql://localhost:5432/bank_db"
+   export DB_USER="postgres"
+   ```
+   No Windows (PowerShell): `$env:DB_PASSWORD="sua_senha_do_postgres"`.
 
 5. **Compile e Execute**:
    - **Com Maven**:
      ```bash
      cd banking-system
      mvn clean compile
-     mvn exec:java -Dexec.mainClass="BankingSystem"
+     mvn exec:java
+     ```
+   - **Testes** (validações, sem precisar de banco):
+     ```bash
+     mvn test
      ```
    - **Sem Maven**:
      ```bash
@@ -181,7 +189,7 @@ public void transferir(int idContaOrigem, int idContaDestino, double valor) thro
 - **Depositar/Sacar**:
   - Escolha a opção 2 ou 3.
   - Informe o ID da conta e a senha.
-  - Digite o valor (ex.: `100.50`).
+  - Digite o valor (ex.: `100,50` ou `100.50` — os dois formatos são aceitos).
   - O sistema confirma ou exibe erros (ex.: "Saldo insuficiente").
 
 - **Consultar Saldo**:
@@ -203,7 +211,9 @@ public void transferir(int idContaOrigem, int idContaDestino, double valor) thro
 ## 📌 Observações
 
 - O sistema usa **jBCrypt** para senhas seguras e **Logger** para erros.
-- Validações evitam entradas inválidas (ex.: valores negativos).
+- Valores monetários usam **BigDecimal** (nada de `double` para dinheiro).
+- Validações evitam entradas inválidas: valor zero/negativo, mais de 2 casas decimais, nome acima de 100 caracteres e senha com menos de 6 caracteres.
+- Depósito, saque e transferência são **atômicos**: saldo e registro da transação são gravados juntos ou nada é gravado.
 - O histórico de transações é salvo, mas não há consulta direta nesta versão.
 - Para expandir, considere adicionar uma interface gráfica ou consulta de transações.
 
