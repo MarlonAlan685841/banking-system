@@ -1,12 +1,14 @@
+import java.math.BigDecimal;
+
 public class Conta {
     private final int idConta;
     private final String nomeTitular;
-    private final double saldo;
+    private final BigDecimal saldo;
 
-    public Conta(int idConta, String nomeTitular, double saldo) {
+    public Conta(int idConta, String nomeTitular, BigDecimal saldo) {
         this.idConta = idConta;
         this.nomeTitular = nomeTitular != null ? nomeTitular : "";
-        this.saldo = saldo;
+        this.saldo = saldo != null ? saldo : BigDecimal.ZERO;
     }
 
     public int getIdConta() {
@@ -17,7 +19,7 @@ public class Conta {
         return nomeTitular;
     }
 
-    public double getSaldo() {
+    public BigDecimal getSaldo() {
         return saldo;
     }
 }

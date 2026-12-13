@@ -1,3 +1,4 @@
+import java.math.BigDecimal;
 import java.sql.SQLException;
 import java.util.Scanner;
 import java.util.logging.Logger;
@@ -63,14 +64,19 @@ public class BankingSystem {
         System.out.print(getMessage("prompt.password"));
         String senha = scanner.nextLine().trim();
 
-        if (nome.isEmpty() || senha.isEmpty()) {
-            System.out.println(getMessage("empty.name.or.password"));
+        try {
+            Validacao.validarNome(nome);
+            Validacao.validarSenha(senha);
+        } catch (IllegalArgumentException e) {
+            System.out.println(e.getMessage());
             return;
         }
 
         try {
             int idConta = contaDAO.criarConta(nome, senha);
             System.out.printf(getMessage("account.created"), idConta);
+        } catch (IllegalArgumentException e) {
+            System.out.println(e.getMessage());
         } catch (Exception e) {
             LOGGER.log(Level.WARNING, "Erro ao criar conta: ", e);
             System.out.println(getMessage("account.create.error"));
@@ -86,15 +92,11 @@ public class BankingSystem {
 
         System.out.print(getMessage("prompt.deposit.amount"));
         try {
-            double valor = Double.parseDouble(scanner.nextLine().trim());
-            if (valor <= 0) {
-                System.out.println(getMessage("invalid.deposit.amount"));
-                return;
-            }
+            BigDecimal valor = Validacao.parseValor(scanner.nextLine());
             contaDAO.depositar(conta.getIdConta(), valor);
             System.out.println(getMessage("deposit.success"));
-        } catch (NumberFormatException e) {
-            System.out.println(getMessage("invalid.input.number"));
+        } catch (IllegalArgumentException e) {
+            System.out.println(e.getMessage());
         } catch (Exception e) {
             LOGGER.log(Level.WARNING, "Erro ao realizar depósito: ", e);
             System.out.println(getMessage("deposit.error"));
@@ -110,15 +112,9 @@ public class BankingSystem {
 
         System.out.print(getMessage("prompt.withdraw.amount"));
         try {
-            double valor = Double.parseDouble(scanner.nextLine().trim());
-            if (valor <= 0) {
-                System.out.println(getMessage("invalid.withdraw.amount"));
-                return;
-            }
+            BigDecimal valor = Validacao.parseValor(scanner.nextLine());
             contaDAO.sacar(conta.getIdConta(), valor);
             System.out.println(getMessage("withdraw.success"));
-        } catch (NumberFormatException e) {
-            System.out.println(getMessage("invalid.input.number"));
         } catch (IllegalArgumentException e) {
             System.out.println(e.getMessage());
         } catch (Exception e) {
@@ -135,7 +131,8 @@ public class BankingSystem {
         }
 
         try {
-            System.out.printf(getMessage("balance.info"), conta.getNomeTitular(), conta.getSaldo());
+            BigDecimal saldoAtual = contaDAO.consultarSaldo(conta.getIdConta());
+            System.out.printf(getMessage("balance.info"), conta.getNomeTitular(), saldoAtual);
         } catch (Exception e) {
             LOGGER.log(Level.WARNING, "Erro ao consultar saldo: ", e);
             System.out.println(getMessage("balance.error"));
@@ -157,11 +154,7 @@ public class BankingSystem {
                 return;
             }
             System.out.print(getMessage("prompt.transfer.amount"));
-            double valor = Double.parseDouble(scanner.nextLine().trim());
-            if (valor <= 0) {
-                System.out.println(getMessage("invalid.transfer.amount"));
-                return;
-            }
+            BigDecimal valor = Validacao.parseValor(scanner.nextLine());
             contaDAO.transferir(contaOrigem.getIdConta(), idContaDestino, valor);
             System.out.println(getMessage("transfer.success"));
         } catch (NumberFormatException e) {
@@ -185,7 +178,9 @@ public class BankingSystem {
             System.out.println(getMessage("invalid.input.number"));
             return null;
         } catch (SQLException e) {
-            throw new RuntimeException(e);
+            LOGGER.log(Level.WARNING, "Erro ao autenticar usuário: ", e);
+            System.out.println(getMessage("system.error"));
+            return null;
         }
     }
 
