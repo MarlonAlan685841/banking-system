@@ -1,0 +1,15 @@
+# IDE
+.idea/
+*.iml
+
+# Build
+target/
+*.class
+
+# Configuração local / segredos
+.env
+*.local.properties
+config.properties
+
+# Logs
+*.log

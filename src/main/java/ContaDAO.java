@@ -5,12 +5,26 @@ import java.util.logging.Level;
 
 public class ContaDAO {
     private static final Logger LOGGER = Logger.getLogger(ContaDAO.class.getName());
-    private static final String DB_URL = "jdbc:postgresql://localhost:5432/bank_db";
-    private static final String DB_USER = "postgres";
-    private static final String DB_PASSWORD = "ifg";
+    // Configuração via variáveis de ambiente (nunca grave senha no código):
+    //   DB_URL      (padrão: jdbc:postgresql://localhost:5432/bank_db)
+    //   DB_USER     (padrão: postgres)
+    //   DB_PASSWORD (obrigatória, sem padrão)
+    private static final String DB_URL = envOrDefault("DB_URL", "jdbc:postgresql://localhost:5432/bank_db");
+    private static final String DB_USER = envOrDefault("DB_USER", "postgres");
+    private static final String DB_PASSWORD = System.getenv("DB_PASSWORD");
     private Connection conn;
 
+    private static String envOrDefault(String nome, String padrao) {
+        String valor = System.getenv(nome);
+        return (valor == null || valor.isBlank()) ? padrao : valor;
+    }
+
     public ContaDAO() {
+        if (DB_PASSWORD == null || DB_PASSWORD.isBlank()) {
+            throw new IllegalStateException(
+                "Variável de ambiente DB_PASSWORD não definida. "
+                + "Defina DB_PASSWORD (e, se precisar, DB_URL e DB_USER) antes de executar.");
+        }
         try {
             conn = DriverManager.getConnection(DB_URL, DB_USER, DB_PASSWORD);
         } catch (SQLException e) {
